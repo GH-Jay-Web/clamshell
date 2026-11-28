@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clamshell Shuffle Online — P2P Multiplayer</title>
+  <title>Clamshell Shuffle Online — Multi-Item Edition</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
@@ -57,7 +57,7 @@
 
     .container {
       width: 100%;
-      max-width: 820px;
+      max-width: 840px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -105,10 +105,8 @@
       padding: 9px 13px;
       font-size: 0.92rem;
       color: var(--text);
-      background: rgba(15, 23, 42, 0.8);
+      background: rgba(15, 23, 42, 0.85);
     }
-
-    input::placeholder { color: var(--muted); }
 
     button {
       background: var(--accent);
@@ -124,6 +122,18 @@
     button.secondary { background: rgba(255, 255, 255, 0.14); color: var(--text); }
     button.secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
     button.gold { background: var(--gold); color: #1c1917; }
+    button.danger { background: var(--danger); color: #1c1917; }
+
+    .tool-btn {
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text);
+    }
+    .tool-btn.active {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.25);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+    }
 
     .scoreboard {
       display: grid;
@@ -146,12 +156,22 @@
 
     .status-bar {
       text-align: center;
-      font-size: 1.12rem;
+      font-size: 1.1rem;
       font-weight: 700;
       padding: 12px;
       border-radius: 12px;
       background: rgba(0, 0, 0, 0.35);
       border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .legend-bar {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
     }
 
     .timer-pill {
@@ -191,34 +211,28 @@
     .treasure {
       position: absolute;
       bottom: 24px;
-      font-size: 2.3rem;
+      font-size: 2.35rem;
       z-index: 1;
       filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.8));
-      transition: opacity 0.25s ease, transform 0.35s ease;
+      transition: opacity 0.2s ease, transform 0.3s ease;
       opacity: 0;
       transform: scale(0.6);
     }
 
     .clam-slot.revealed .treasure,
     .clam-slot.peek .treasure,
-    .clam-slot.starting-reveal .treasure {
+    .clam-slot.intro-reveal .treasure {
       opacity: 1;
       transform: scale(1) translateY(-6px);
     }
 
-    @keyframes pearlPulse {
-      0%, 100% {
-        transform: scale(1) translateY(-6px);
-        filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.9));
-      }
-      50% {
-        transform: scale(1.22) translateY(-10px);
-        filter: drop-shadow(0 0 18px rgba(251, 191, 36, 1)) drop-shadow(0 0 32px rgba(255, 255, 255, 1));
-      }
+    @keyframes goldPulse {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.85)); transform: scale(1) translateY(-6px); }
+      50% { filter: drop-shadow(0 0 22px rgba(251, 191, 36, 1)); transform: scale(1.18) translateY(-10px); }
     }
 
-    .clam-slot.starting-reveal .treasure {
-      animation: pearlPulse 0.75s ease-in-out infinite;
+    .clam-slot.intro-reveal .treasure {
+      animation: goldPulse 0.65s ease-in-out infinite;
     }
 
     .shell-top {
@@ -230,7 +244,7 @@
       border-radius: 50% 50% 18% 18% / 75% 75% 25% 25%;
       box-shadow: inset 0 -6px 10px rgba(15, 23, 42, 0.35), 0 8px 14px rgba(0, 0, 0, 0.4);
       transform-origin: bottom center;
-      transition: transform 0.35s ease, box-shadow 0.35s ease;
+      transition: transform 0.35s ease;
     }
 
     .shell-bottom {
@@ -245,16 +259,12 @@
     }
 
     .clam-slot.revealed .shell-top,
-    .clam-slot.starting-reveal .shell-top {
+    .clam-slot.intro-reveal .shell-top {
       transform: translateY(-46px) rotate(-18deg);
     }
 
-    .clam-slot.starting-reveal .shell-top {
-      box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), inset 0 -6px 10px rgba(15, 23, 42, 0.35);
-    }
-
     .clam-slot.peek .shell-top {
-      transform: translateY(-28px) rotate(-10deg);
+      transform: translateY(-30px) rotate(-10deg);
     }
 
     .clam-slot:hover:not(.disabled) .shell-top {
@@ -281,6 +291,7 @@
 </head>
 <body>
   <div class="container">
+    <!-- LOBBY PANEL -->
     <div class="panel" id="lobbyPanel">
       <h1>
         <span>🐚 Clamshell Shuffle Online</span>
@@ -306,6 +317,7 @@
       </div>
     </div>
 
+    <!-- GAME AREA -->
     <div id="gameArea" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
       <div class="panel scoreboard">
         <div class="player-card" id="p1Card">
@@ -316,7 +328,7 @@
         </div>
 
         <div>
-          <div style="font-size: 0.8rem; color: var(--muted);">BEST OF 5</div>
+          <div style="font-size: 0.8rem; color: var(--muted);">TARGET: 7 PTS</div>
           <div style="font-weight: 800; font-size: 1.1rem; margin: 4px 0;" id="roundLabel">Round 1</div>
           <button class="secondary" id="swapRolesBtn" style="font-size: 0.78rem; padding: 6px 10px;">⇄ Swap Roles</button>
         </div>
@@ -331,21 +343,39 @@
 
       <div class="panel">
         <div class="status-bar" id="statusBar">Waiting for Hider...</div>
-        <div class="arena" id="arena"></div>
-
-        <div id="hiderControls" class="row hidden" style="justify-content: center; margin-top: 8px;">
-          <button id="autoShuffleBtn" class="gold" disabled>🔀 Auto Shuffle</button>
-          <span style="color: var(--muted); font-size: 0.85rem;">or Manual Swap:</span>
-          <div id="manualSwapButtons" class="row"></div>
-          <button id="startGuessBtn" class="secondary" disabled>✅ Ready for Guess</button>
+        <div class="legend-bar" id="legendBar">
+          <span><strong id="legendMainIcon">⚪</strong> Main Prize: +2 pts</span>
+          <span><strong>🪙</strong> Side Prize: +1 pt</span>
+          <span><strong>🦀</strong> Trap: -1 pt Guesser / +1 pt Hider</span>
         </div>
 
+        <div class="arena" id="arena"></div>
+
+        <!-- HIDER PLACEMENT & SHUFFLE CONTROLS -->
+        <div id="hiderControls" class="hidden" style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px; align-items: center;">
+          <div id="placementPalette" class="row" style="justify-content: center;">
+            <button type="button" class="tool-btn active" data-tool="MAIN" id="toolMainBtn">⚪ Main Prize (Required)</button>
+            <button type="button" class="tool-btn" data-tool="SIDE" id="toolSideBtn">🪙 Side Prize (+1)</button>
+            <button type="button" class="tool-btn" data-tool="TRAP" id="toolTrapBtn">🦀 Trap (Max 1)</button>
+            <button type="button" class="tool-btn" data-tool="CLEAR" id="toolClearBtn">🧹 Clear Clam</button>
+          </div>
+
+          <div class="row" style="justify-content: center;">
+            <button id="autoShuffleBtn" class="gold" disabled>👀 Show Start & Auto Shuffle</button>
+            <span style="color: var(--muted); font-size: 0.85rem;">or Manual Swap:</span>
+            <div id="manualSwapButtons" class="row"></div>
+            <button id="startGuessBtn" class="secondary" disabled>✅ Ready for Guess</button>
+          </div>
+        </div>
+
+        <!-- ROUND OVER CONTROLS -->
         <div id="nextRoundControls" class="row hidden" style="justify-content: center; margin-top: 10px;">
           <button id="nextRoundBtn" class="gold">Next Round ▶</button>
           <button id="resetMatchBtn" class="secondary">Reset Match</button>
         </div>
       </div>
 
+      <!-- MATCH SETTINGS -->
       <div class="panel">
         <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 6px;">⚙️ Match Settings</div>
         <div class="controls-grid">
@@ -362,23 +392,23 @@
             <select id="speedSelect">
               <option value="650">Slow</option>
               <option value="420" selected>Normal</option>
-              <option value="250">Fast</option>
-              <option value="150">Turbo</option>
+              <option value="260">Fast</option>
+              <option value="160">Turbo</option>
             </select>
           </label>
           <label class="field">
-            Treasure
+            Main Prize Icon
             <select id="treasureSelect">
-              <option value="⚪" selected>White Pearl</option>
-              <option value="🪙">Gold Coin</option>
-              <option value="💎">Diamond</option>
-              <option value="⭐">Starfish</option>
+              <option value="⚪" selected>⚪ White Pearl</option>
+              <option value="💎">💎 Diamond</option>
+              <option value="👑">👑 Crown</option>
+              <option value="🌟">🌟 Star</option>
             </select>
           </label>
           <label class="field">
             Ocean Theme
             <select id="themeSelect">
-              <option value="default" selected>Deep Lagoon</option>
+              <option value="default" selected>Deep Ocean</option>
               <option value="coral">Coral Reef</option>
               <option value="abyss">Midnight Abyss</option>
             </select>
@@ -386,17 +416,17 @@
           <label class="field">
             Guess Timer
             <select id="timerSelect">
-              <option value="0">No Limit</option>
-              <option value="5">5 Seconds</option>
+              <option value="0">No Timer</option>
               <option value="10" selected>10 Seconds</option>
               <option value="15">15 Seconds</option>
+              <option value="20">20 Seconds</option>
             </select>
           </label>
           <label class="field">
             Sound Effects
             <select id="soundSelect">
-              <option value="on" selected>Sound On</option>
-              <option value="off">Sound Off</option>
+              <option value="on" selected>On</option>
+              <option value="off">Muted</option>
             </select>
           </label>
         </div>
@@ -405,6 +435,7 @@
   </div>
 
   <script>
+    // --- WEB AUDIO SOUND EFFECTS ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playTone(freq, type = 'sine', duration = 0.12, vol = 0.15) {
       if (document.getElementById('soundSelect').value === 'off') return;
@@ -422,22 +453,23 @@
     }
 
     const sfx = {
-      hide: () => {
-        playTone(320, 'triangle', 0.15);
-        setTimeout(() => playTone(480, 'triangle', 0.15), 90);
-        setTimeout(() => playTone(640, 'sine', 0.22), 180);
-      },
+      hide: () => { playTone(320, 'triangle', 0.14); setTimeout(() => playTone(480, 'triangle', 0.14), 80); },
+      intro: () => { playTone(440, 'sine', 0.18); setTimeout(() => playTone(660, 'sine', 0.25), 110); },
       swap: () => { playTone(220 + Math.random() * 90, 'sine', 0.1, 0.12); },
-      win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.2), i * 90)); },
-      lose: () => { [300, 240, 180].forEach((f, i) => setTimeout(() => playTone(f, 'sawtooth', 0.22, 0.1), i * 120)); }
+      win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.2), i * 85)); },
+      side: () => { [440, 554, 659].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.18), i * 85)); },
+      trap: () => { [240, 180, 130].forEach((f, i) => setTimeout(() => playTone(f, 'sawtooth', 0.24, 0.12), i * 110)); },
+      lose: () => { [330, 260, 196].forEach((f, i) => setTimeout(() => playTone(f, 'sawtooth', 0.2, 0.1), i * 110)); }
     };
 
+    // --- GAME STATE ---
     let peer = null;
     let conn = null;
     let isHost = false;
     let myRole = 'hider';
+    let selectedTool = 'MAIN'; // 'MAIN', 'SIDE', 'TRAP', 'CLEAR'
     let guessTimerInterval = null;
-    let startingRevealTimeout = null;
+    let hasShownIntro = false;
 
     let state = {
       p1Name: 'Player 1',
@@ -448,18 +480,19 @@
       p2Streak: 0,
       hostRole: 'hider',
       round: 1,
-      phase: 'HIDE',
+      phase: 'HIDE', // HIDE, INTRO_REVEAL, SHUFFLING, READY_TO_GUESS, GUESS, REVEAL
       clamCount: 3,
       speed: 420,
       treasure: '⚪',
       theme: 'default',
       timerLimit: 10,
       positions: [0, 1, 2],
-      pearlSlot: null,
+      items: [null, null, null], // 'MAIN', 'SIDE', 'TRAP', or null
       revealedSlots: [],
       lastResultText: ''
     };
 
+    // --- PEERJS CONNECTION ---
     const urlParams = new URLSearchParams(window.location.search);
     const roomParam = urlParams.get('room');
 
@@ -543,10 +576,10 @@
 
     function broadcastState() {
       const hostIsHider = state.hostRole === 'hider';
-      const canGuestSeePearl = !hostIsHider || state.phase === 'REVEAL' || state.phase === 'STARTING_REVEAL';
+      const canGuestSeeItems = !hostIsHider || state.phase === 'INTRO_REVEAL' || state.phase === 'REVEAL';
       const guestState = {
         ...state,
-        pearlSlot: canGuestSeePearl ? state.pearlSlot : null
+        items: canGuestSeeItems ? state.items : Array(state.clamCount).fill(null)
       };
       sendMessage({ type: 'SYNC_STATE', state: guestState });
       render();
@@ -561,8 +594,8 @@
         const prevPositions = state.positions.join(',');
         const prevPhase = state.phase;
         state = msg.state;
-        if (state.phase === 'STARTING_REVEAL' && prevPhase !== 'STARTING_REVEAL') sfx.hide();
         if (state.positions.join(',') !== prevPositions) sfx.swap();
+        if (state.phase === 'INTRO_REVEAL' && prevPhase !== 'INTRO_REVEAL') sfx.intro();
         render();
       } else if (msg.type === 'ACTION' && isHost) {
         processAction(msg.action, msg.payload);
@@ -574,47 +607,67 @@
       else sendMessage({ type: 'ACTION', action, payload });
     }
 
+    // --- HOST GAME LOGIC ---
     function resetRoundState() {
-      if (startingRevealTimeout) {
-        clearTimeout(startingRevealTimeout);
-        startingRevealTimeout = null;
-      }
       state.positions = Array.from({ length: state.clamCount }, (_, i) => i);
-      state.pearlSlot = null;
+      state.items = Array(state.clamCount).fill(null);
       state.revealedSlots = [];
       state.phase = 'HIDE';
       state.lastResultText = '';
+      hasShownIntro = false;
+      selectedTool = 'MAIN';
       clearTimer();
     }
 
+    function hasMainPrize() {
+      return state.items.includes('MAIN');
+    }
+
     function processAction(action, payload) {
-      if (action === 'HIDE_PEARL' && state.phase === 'HIDE') {
-        state.pearlSlot = payload.slot;
-        state.phase = 'STARTING_REVEAL';
+      if (action === 'PLACE_ITEM' && (state.phase === 'HIDE' || state.phase === 'READY_TO_GUESS')) {
+        const { slot, tool } = payload;
+        if (tool === 'CLEAR') {
+          state.items[slot] = null;
+        } else if (tool === 'MAIN') {
+          // Only 1 Main Prize allowed
+          state.items = state.items.map((item, idx) => (item === 'MAIN' ? null : item));
+          state.items[slot] = 'MAIN';
+        } else if (tool === 'TRAP') {
+          // Only 1 Trap allowed
+          state.items = state.items.map((item, idx) => (item === 'TRAP' ? null : item));
+          state.items[slot] = 'TRAP';
+        } else if (tool === 'SIDE') {
+          // Any number of Side Prizes allowed
+          state.items[slot] = 'SIDE';
+        }
         sfx.hide();
         broadcastState();
-
-        if (startingRevealTimeout) clearTimeout(startingRevealTimeout);
-        startingRevealTimeout = setTimeout(() => {
-          if (state.phase === 'STARTING_REVEAL') {
-            state.phase = 'READY_TO_MIX';
+      } else if (action === 'SWAP_PAIR' && (state.phase === 'HIDE' || state.phase === 'READY_TO_GUESS') && hasMainPrize()) {
+        if (!hasShownIntro) {
+          runIntroReveal(() => {
+            performSwapByVisualCols(payload.colA, payload.colB);
+            state.phase = 'READY_TO_GUESS';
             broadcastState();
-          }
-        }, 1500);
-      } else if (action === 'SWAP_PAIR' && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS') && state.pearlSlot !== null) {
-        performSwapByVisualCols(payload.colA, payload.colB);
-        state.phase = 'READY_TO_GUESS';
-        broadcastState();
-      } else if (action === 'AUTO_SHUFFLE' && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS') && state.pearlSlot !== null) {
-        runAutoShuffle();
-      } else if (action === 'START_GUESS' && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS') && state.pearlSlot !== null) {
+          });
+        } else {
+          performSwapByVisualCols(payload.colA, payload.colB);
+          state.phase = 'READY_TO_GUESS';
+          broadcastState();
+        }
+      } else if (action === 'AUTO_SHUFFLE' && hasMainPrize()) {
+        if (!hasShownIntro) {
+          runIntroReveal(() => runAutoShuffle());
+        } else {
+          runAutoShuffle();
+        }
+      } else if (action === 'START_GUESS' && hasMainPrize()) {
         state.phase = 'GUESS';
         broadcastState();
         startGuessTimer();
       } else if (action === 'MAKE_GUESS' && state.phase === 'GUESS') {
         resolveGuess(payload.slot);
       } else if (action === 'NEXT_ROUND') {
-        if (state.p1Score >= 3 || state.p2Score >= 3) {
+        if (state.p1Score >= 7 || state.p2Score >= 7) {
           state.p1Score = 0; state.p2Score = 0;
           state.p1Streak = 0; state.p2Streak = 0;
           state.round = 1;
@@ -638,6 +691,19 @@
         resetRoundState();
         broadcastState();
       }
+    }
+
+    function runIntroReveal(onComplete) {
+      hasShownIntro = true;
+      state.phase = 'INTRO_REVEAL';
+      sfx.intro();
+      broadcastState();
+
+      setTimeout(() => {
+        state.phase = 'SHUFFLING';
+        broadcastState();
+        setTimeout(onComplete, 380);
+      }, 1700);
     }
 
     function performSwapByVisualCols(colA, colB) {
@@ -715,26 +781,52 @@
       const guesserIsP1 = state.hostRole === 'guesser';
       const guesserName = guesserIsP1 ? state.p1Name : state.p2Name;
       const hiderName = guesserIsP1 ? state.p2Name : state.p1Name;
+      const pickedItem = guessedSlot >= 0 ? state.items[guessedSlot] : null;
 
-      if (guessedSlot === state.pearlSlot) {
+      if (pickedItem === 'MAIN') {
         sfx.win();
-        if (guesserIsP1) { state.p1Score++; state.p1Streak++; state.p2Streak = 0; }
-        else { state.p2Score++; state.p2Streak++; state.p1Streak = 0; }
-        state.lastResultText = `🎉 ${guesserName} found the ${state.treasure}!`;
+        if (guesserIsP1) { state.p1Score += 2; state.p1Streak++; state.p2Streak = 0; }
+        else { state.p2Score += 2; state.p2Streak++; state.p1Streak = 0; }
+        state.lastResultText = `🎉 ${guesserName} found the Main Prize (${state.treasure}) for +2 pts!`;
+      } else if (pickedItem === 'SIDE') {
+        sfx.side();
+        if (guesserIsP1) { state.p1Score += 1; state.p1Streak++; state.p2Streak = 0; }
+        else { state.p2Score += 1; state.p2Streak++; state.p1Streak = 0; }
+        state.lastResultText = `🪙 ${guesserName} found a Side Prize for +1 pt!`;
+      } else if (pickedItem === 'TRAP') {
+        sfx.trap();
+        if (guesserIsP1) {
+          state.p1Score = Math.max(0, state.p1Score - 1);
+          state.p2Score += 1;
+          state.p2Streak++; state.p1Streak = 0;
+        } else {
+          state.p2Score = Math.max(0, state.p2Score - 1);
+          state.p1Score += 1;
+          state.p1Streak++; state.p2Streak = 0;
+        }
+        state.lastResultText = `🦀 SNAP! ${guesserName} hit the Trap (-1 pt)! +1 pt to ${hiderName}!`;
       } else {
         sfx.lose();
-        if (guesserIsP1) { state.p2Score++; state.p2Streak++; state.p1Streak = 0; }
-        else { state.p1Score++; state.p1Streak++; state.p2Streak = 0; }
+        if (guesserIsP1) { state.p2Score += 1; state.p2Streak++; state.p1Streak = 0; }
+        else { state.p1Score += 1; state.p1Streak++; state.p2Streak = 0; }
         state.lastResultText = guessedSlot === -1
-          ? `⏰ Time's up! Point to ${hiderName}!`
-          : `🐚 Fooled ${guesserName}! Point to ${hiderName}!`;
+          ? `⏰ Time's up! +1 pt to ${hiderName}!`
+          : `🐚 Empty clam! +1 pt to ${hiderName}!`;
       }
 
-      if (state.p1Score >= 3) state.lastResultText += ` 🏆 ${state.p1Name} wins the Best-of-5!`;
-      if (state.p2Score >= 3) state.lastResultText += ` 🏆 ${state.p2Name} wins the Best-of-5!`;
+      if (state.p1Score >= 7) state.lastResultText += ` 🏆 ${state.p1Name} wins the match!`;
+      if (state.p2Score >= 7) state.lastResultText += ` 🏆 ${state.p2Name} wins the match!`;
       broadcastState();
     }
 
+    function getItemEmoji(itemType) {
+      if (itemType === 'MAIN') return state.treasure;
+      if (itemType === 'SIDE') return '🪙';
+      if (itemType === 'TRAP') return '🦀';
+      return '';
+    }
+
+    // --- UI RENDER ---
     function render() {
       myRole = isHost ? state.hostRole : (state.hostRole === 'hider' ? 'guesser' : 'hider');
       document.body.className = state.theme === 'default' ? '' : `theme-${state.theme}`;
@@ -744,6 +836,8 @@
       document.getElementById('treasureSelect').value = state.treasure;
       document.getElementById('themeSelect').value = state.theme;
       document.getElementById('timerSelect').value = state.timerLimit;
+      document.getElementById('legendMainIcon').textContent = state.treasure;
+      document.getElementById('toolMainBtn').textContent = `${state.treasure} Main Prize (+2)`;
 
       document.getElementById('p1Name').textContent = state.p1Name + (isHost ? ' (You)' : '');
       document.getElementById('p2Name').textContent = state.p2Name + (!isHost ? ' (You)' : '');
@@ -764,14 +858,10 @@
 
       if (state.phase === 'HIDE') {
         statusBar.textContent = myRole === 'hider'
-          ? `Click a clam to hide the ${state.treasure}!`
-          : `Waiting for ${hiderLabel} to hide the ${state.treasure}...`;
-      } else if (state.phase === 'STARTING_REVEAL') {
-        statusBar.textContent = `✨ Starting position revealed! Keep your eyes on the ${state.treasure}...`;
-      } else if (state.phase === 'READY_TO_MIX') {
-        statusBar.textContent = myRole === 'hider'
-          ? 'Shell closed! Click Auto Shuffle or swap clams manually.'
-          : `${hiderLabel} is preparing to shuffle...`;
+          ? `Place 1 Main Prize (${state.treasure}), optional Side Prizes (🪙), & 1 Trap (🦀)!`
+          : `Waiting for ${hiderLabel} to load the clams...`;
+      } else if (state.phase === 'INTRO_REVEAL') {
+        statusBar.textContent = '✨ Memorize the starting positions!';
       } else if (state.phase === 'SHUFFLING') {
         statusBar.textContent = '👀 Watch closely... Shuffling!';
       } else if (state.phase === 'READY_TO_GUESS') {
@@ -780,19 +870,20 @@
           : `${hiderLabel} is mixing the clams...`;
       } else if (state.phase === 'GUESS') {
         statusBar.textContent = myRole === 'guesser'
-          ? `🤔 Your turn! Click the clam hiding the ${state.treasure}!`
-          : `Waiting for ${guesserLabel} to guess...`;
+          ? `🤔 Your turn! Pick a clam (avoid the 🦀 Trap)!`
+          : `Waiting for ${guesserLabel} to pick...`;
       } else if (state.phase === 'REVEAL') {
         statusBar.textContent = state.lastResultText;
       }
 
+      // Render Clams (Clean, unnumbered shells)
       const arena = document.getElementById('arena');
       if (arena.children.length !== state.clamCount) {
         arena.innerHTML = '';
         for (let slot = 0; slot < state.clamCount; slot++) {
           const el = document.createElement('div');
           el.className = 'clam-slot';
-          el.innerHTML = `<div class="treasure">${state.treasure}</div><div class="shell-top"></div><div class="shell-bottom"></div>`;
+          el.innerHTML = `<div class="treasure"></div><div class="shell-top"></div><div class="shell-bottom"></div>`;
           el.addEventListener('click', () => onClamClick(slot));
           arena.appendChild(el);
         }
@@ -804,35 +895,44 @@
         el.style.left = `${pct}%`;
         el.style.transitionDuration = `${state.speed}ms`;
 
-        el.querySelector('.treasure').textContent = slot === state.pearlSlot ? state.treasure : '';
+        const itemType = state.items[slot];
+        el.querySelector('.treasure').textContent = getItemEmoji(itemType);
+
         const isRevealed = state.revealedSlots.includes(slot);
-        const isStartingReveal = state.phase === 'STARTING_REVEAL' && slot === state.pearlSlot;
-        const isHiderPeek = myRole === 'hider' && slot === state.pearlSlot && state.phase !== 'REVEAL' && state.phase !== 'STARTING_REVEAL';
+        const isIntroReveal = state.phase === 'INTRO_REVEAL' && itemType !== null;
+        const isHiderPeek = myRole === 'hider' && itemType !== null && state.phase !== 'REVEAL' && state.phase !== 'INTRO_REVEAL';
 
         el.classList.toggle('revealed', isRevealed);
-        el.classList.toggle('starting-reveal', isStartingReveal);
+        el.classList.toggle('intro-reveal', isIntroReveal);
         el.classList.toggle('peek', isHiderPeek);
 
-        const canClick = (myRole === 'hider' && state.phase === 'HIDE') || (myRole === 'guesser' && state.phase === 'GUESS');
+        const canClick =
+          (myRole === 'hider' && (state.phase === 'HIDE' || state.phase === 'READY_TO_GUESS')) ||
+          (myRole === 'guesser' && state.phase === 'GUESS');
         el.classList.toggle('disabled', !canClick);
       });
 
+      // Hider Controls
       const hiderControls = document.getElementById('hiderControls');
-      const showHiderControls = myRole === 'hider' && (state.phase === 'HIDE' || state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS');
+      const showHiderControls = myRole === 'hider' && (state.phase === 'HIDE' || state.phase === 'READY_TO_GUESS');
       hiderControls.classList.toggle('hidden', !showHiderControls);
 
       if (showHiderControls) {
-        const canMix = state.pearlSlot !== null && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS');
-        document.getElementById('autoShuffleBtn').disabled = !canMix;
-        document.getElementById('startGuessBtn').disabled = !canMix;
+        const ready = hasMainPrize();
+        document.getElementById('autoShuffleBtn').disabled = !ready;
+        document.getElementById('startGuessBtn').disabled = !ready;
+
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tool === selectedTool);
+        });
 
         const swapContainer = document.getElementById('manualSwapButtons');
         swapContainer.innerHTML = '';
         for (let i = 0; i < state.clamCount - 1; i++) {
           const btn = document.createElement('button');
           btn.className = 'secondary';
-          btn.textContent = `${i + 1}⇄${i + 2}`;
-          btn.disabled = !canMix;
+          btn.textContent = `Swap ${i + 1}⇄${i + 2}`;
+          btn.disabled = !ready;
           btn.onclick = () => dispatchAction('SWAP_PAIR', { colA: i, colB: i + 1 });
           swapContainer.appendChild(btn);
         }
@@ -842,9 +942,20 @@
     }
 
     function onClamClick(slot) {
-      if (myRole === 'hider' && state.phase === 'HIDE') dispatchAction('HIDE_PEARL', { slot });
-      else if (myRole === 'guesser' && state.phase === 'GUESS') dispatchAction('MAKE_GUESS', { slot });
+      if (myRole === 'hider' && (state.phase === 'HIDE' || state.phase === 'READY_TO_GUESS')) {
+        dispatchAction('PLACE_ITEM', { slot, tool: selectedTool });
+      } else if (myRole === 'guesser' && state.phase === 'GUESS') {
+        dispatchAction('MAKE_GUESS', { slot });
+      }
     }
+
+    // --- EVENT LISTENERS ---
+    document.querySelectorAll('.tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedTool = btn.dataset.tool;
+        render();
+      });
+    });
 
     document.getElementById('autoShuffleBtn').addEventListener('click', () => dispatchAction('AUTO_SHUFFLE'));
     document.getElementById('startGuessBtn').addEventListener('click', () => dispatchAction('START_GUESS'));
