@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clamshell Shuffle Online — P2P Multiplayer</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-top: #041e3a;
+      --bg-bottom: #0a4d68;
+      --sand: #d4b483;
+      --sand-dark: #b39264;
+      --card: rgba(7, 29, 54, 0.88);
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --gold: #fbbf24;
+      --danger: #f87171;
+      --success: #34d399;
+      --text: #f0f9ff;
+      --muted: #94a3b8;
+    }
+
+    body.theme-coral {
+      --bg-top: #2b092c;
+      --bg-bottom: #701a54;
+      --sand: #e6b8a2;
+      --sand-dark: #c9967f;
+      --card: rgba(43, 9, 44, 0.88);
+      --accent: #f472b6;
+      --accent-hover: #ec4899;
+    }
+
+    body.theme-abyss {
+      --bg-top: #030712;
+      --bg-bottom: #111827;
+      --sand: #475569;
+      --sand-dark: #334155;
+      --card: rgba(15, 23, 42, 0.92);
+      --accent: #22d3ee;
+      --accent-hover: #06b6d4;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 78%, var(--sand) 78%, var(--sand-dark) 100%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      transition: background 0.4s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      margin: 0 0 6px 0;
+      font-size: 1.45rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-weight: 600;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input, select, button {
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 9px 13px;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    input::placeholder { color: var(--muted); }
+
+    button {
+      background: var(--accent);
+      color: #041322;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s ease, opacity 0.2s;
+    }
+
+    button:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+    button.secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+    button.gold { background: var(--gold); color: #1c1917; }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 12px;
+      align-items: center;
+      text-align: center;
+    }
+
+    .player-card {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 10px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+    }
+
+    .player-card.active-role { border-color: var(--gold); }
+    .score-num { font-size: 1.8rem; font-weight: 800; color: var(--gold); }
+    .role-tag { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 700; }
+
+    .status-bar {
+      text-align: center;
+      font-size: 1.12rem;
+      font-weight: 700;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .timer-pill {
+      display: inline-block;
+      margin-left: 10px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 0.92rem;
+    }
+
+    .arena {
+      position: relative;
+      height: 245px;
+      width: 100%;
+      margin-top: 8px;
+      user-select: none;
+    }
+
+    .clam-slot {
+      position: absolute;
+      bottom: 20px;
+      width: 105px;
+      height: 135px;
+      transform: translateX(-50%);
+      transition: left 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .clam-slot.disabled { cursor: default; }
+
+    .treasure {
+      position: absolute;
+      bottom: 24px;
+      font-size: 2.3rem;
+      z-index: 1;
+      filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.8));
+      transition: opacity 0.25s ease, transform 0.35s ease;
+      opacity: 0;
+      transform: scale(0.6);
+    }
+
+    .clam-slot.revealed .treasure,
+    .clam-slot.peek .treasure,
+    .clam-slot.starting-reveal .treasure {
+      opacity: 1;
+      transform: scale(1) translateY(-6px);
+    }
+
+    @keyframes pearlPulse {
+      0%, 100% {
+        transform: scale(1) translateY(-6px);
+        filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.9));
+      }
+      50% {
+        transform: scale(1.22) translateY(-10px);
+        filter: drop-shadow(0 0 18px rgba(251, 191, 36, 1)) drop-shadow(0 0 32px rgba(255, 255, 255, 1));
+      }
+    }
+
+    .clam-slot.starting-reveal .treasure {
+      animation: pearlPulse 0.75s ease-in-out infinite;
+    }
+
+    .shell-top {
+      position: relative;
+      z-index: 2;
+      width: 94px;
+      height: 60px;
+      background: radial-gradient(circle at 50% 25%, #f8fafc, #cbd5e1 65%, #94a3b8 100%);
+      border-radius: 50% 50% 18% 18% / 75% 75% 25% 25%;
+      box-shadow: inset 0 -6px 10px rgba(15, 23, 42, 0.35), 0 8px 14px rgba(0, 0, 0, 0.4);
+      transform-origin: bottom center;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .shell-bottom {
+      position: relative;
+      z-index: 2;
+      width: 88px;
+      height: 22px;
+      background: linear-gradient(180deg, #94a3b8, #64748b);
+      border-radius: 12px 12px 45% 45%;
+      margin-top: -4px;
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .clam-slot.revealed .shell-top,
+    .clam-slot.starting-reveal .shell-top {
+      transform: translateY(-46px) rotate(-18deg);
+    }
+
+    .clam-slot.starting-reveal .shell-top {
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), inset 0 -6px 10px rgba(15, 23, 42, 0.35);
+    }
+
+    .clam-slot.peek .shell-top {
+      transform: translateY(-28px) rotate(-10deg);
+    }
+
+    .clam-slot:hover:not(.disabled) .shell-top {
+      filter: brightness(1.08);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="panel" id="lobbyPanel">
+      <h1>
+        <span>🐚 Clamshell Shuffle Online</span>
+        <span class="badge" id="connBadge">Connecting...</span>
+      </h1>
+      <p style="margin: 0 0 12px 0; color: var(--muted); font-size: 0.92rem;">
+        Create a room and share the invite link with a friend to play live across two devices.
+      </p>
+
+      <div class="row" style="margin-bottom: 12px;">
+        <input type="text" id="myNameInput" placeholder="Your Name" maxlength="16" value="Player 1" />
+        <button id="createRoomBtn" disabled>Create Room</button>
+      </div>
+
+      <div id="inviteBox" class="row hidden" style="background: rgba(0,0,0,0.28); padding: 10px; border-radius: 10px;">
+        <input type="text" id="inviteLinkInput" readonly style="flex: 1; min-width: 200px;" />
+        <button class="gold" id="copyLinkBtn">Copy Invite Link</button>
+      </div>
+
+      <div id="joinBox" class="row" style="margin-top: 10px;">
+        <input type="text" id="joinIdInput" placeholder="Or paste Friend's Room ID" />
+        <button class="secondary" id="joinRoomBtn" disabled>Join Room</button>
+      </div>
+    </div>
+
+    <div id="gameArea" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="panel scoreboard">
+        <div class="player-card" id="p1Card">
+          <div class="role-tag" id="p1Role">HIDER</div>
+          <div style="font-weight: 700; font-size: 1.05rem;" id="p1Name">Host</div>
+          <div class="score-num" id="p1Score">0</div>
+          <div style="font-size: 0.78rem; color: var(--muted);" id="p1Streak">Streak: 0</div>
+        </div>
+
+        <div>
+          <div style="font-size: 0.8rem; color: var(--muted);">BEST OF 5</div>
+          <div style="font-weight: 800; font-size: 1.1rem; margin: 4px 0;" id="roundLabel">Round 1</div>
+          <button class="secondary" id="swapRolesBtn" style="font-size: 0.78rem; padding: 6px 10px;">⇄ Swap Roles</button>
+        </div>
+
+        <div class="player-card" id="p2Card">
+          <div class="role-tag" id="p2Role">GUESSER</div>
+          <div style="font-weight: 700; font-size: 1.05rem;" id="p2Name">Guest</div>
+          <div class="score-num" id="p2Score">0</div>
+          <div style="font-size: 0.78rem; color: var(--muted);" id="p2Streak">Streak: 0</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="status-bar" id="statusBar">Waiting for Hider...</div>
+        <div class="arena" id="arena"></div>
+
+        <div id="hiderControls" class="row hidden" style="justify-content: center; margin-top: 8px;">
+          <button id="autoShuffleBtn" class="gold" disabled>🔀 Auto Shuffle</button>
+          <span style="color: var(--muted); font-size: 0.85rem;">or Manual Swap:</span>
+          <div id="manualSwapButtons" class="row"></div>
+          <button id="startGuessBtn" class="secondary" disabled>✅ Ready for Guess</button>
+        </div>
+
+        <div id="nextRoundControls" class="row hidden" style="justify-content: center; margin-top: 10px;">
+          <button id="nextRoundBtn" class="gold">Next Round ▶</button>
+          <button id="resetMatchBtn" class="secondary">Reset Match</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 6px;">⚙️ Match Settings</div>
+        <div class="controls-grid">
+          <label class="field">
+            Clams Count
+            <select id="clamCountSelect">
+              <option value="3" selected>3 Clams</option>
+              <option value="4">4 Clams</option>
+              <option value="5">5 Clams</option>
+            </select>
+          </label>
+          <label class="field">
+            Shuffle Speed
+            <select id="speedSelect">
+              <option value="650">Slow</option>
+              <option value="420" selected>Normal</option>
+              <option value="250">Fast</option>
+              <option value="150">Turbo</option>
+            </select>
+          </label>
+          <label class="field">
+            Treasure
+            <select id="treasureSelect">
+              <option value="⚪" selected>White Pearl</option>
+              <option value="🪙">Gold Coin</option>
+              <option value="💎">Diamond</option>
+              <option value="⭐">Starfish</option>
+            </select>
+          </label>
+          <label class="field">
+            Ocean Theme
+            <select id="themeSelect">
+              <option value="default" selected>Deep Lagoon</option>
+              <option value="coral">Coral Reef</option>
+              <option value="abyss">Midnight Abyss</option>
+            </select>
+          </label>
+          <label class="field">
+            Guess Timer
+            <select id="timerSelect">
+              <option value="0">No Limit</option>
+              <option value="5">5 Seconds</option>
+              <option value="10" selected>10 Seconds</option>
+              <option value="15">15 Seconds</option>
+            </select>
+          </label>
+          <label class="field">
+            Sound Effects
+            <select id="soundSelect">
+              <option value="on" selected>Sound On</option>
+              <option value="off">Sound Off</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, type = 'sine', duration = 0.12, vol = 0.15) {
+      if (document.getElementById('soundSelect').value === 'off') return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    const sfx = {
+      hide: () => {
+        playTone(320, 'triangle', 0.15);
+        setTimeout(() => playTone(480, 'triangle', 0.15), 90);
+        setTimeout(() => playTone(640, 'sine', 0.22), 180);
+      },
+      swap: () => { playTone(220 + Math.random() * 90, 'sine', 0.1, 0.12); },
+      win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.2), i * 90)); },
+      lose: () => { [300, 240, 180].forEach((f, i) => setTimeout(() => playTone(f, 'sawtooth', 0.22, 0.1), i * 120)); }
+    };
+
+    let peer = null;
+    let conn = null;
+    let isHost = false;
+    let myRole = 'hider';
+    let guessTimerInterval = null;
+    let startingRevealTimeout = null;
+
+    let state = {
+      p1Name: 'Player 1',
+      p2Name: 'Player 2',
+      p1Score: 0,
+      p2Score: 0,
+      p1Streak: 0,
+      p2Streak: 0,
+      hostRole: 'hider',
+      round: 1,
+      phase: 'HIDE',
+      clamCount: 3,
+      speed: 420,
+      treasure: '⚪',
+      theme: 'default',
+      timerLimit: 10,
+      positions: [0, 1, 2],
+      pearlSlot: null,
+      revealedSlots: [],
+      lastResultText: ''
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomParam = urlParams.get('room');
+
+    function initPeer() {
+      peer = new Peer({
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      });
+
+      peer.on('open', () => {
+        document.getElementById('connBadge').textContent = 'Online Ready';
+        document.getElementById('createRoomBtn').disabled = false;
+        document.getElementById('joinRoomBtn').disabled = false;
+        if (roomParam) {
+          document.getElementById('joinIdInput').value = roomParam;
+          document.getElementById('myNameInput').value = 'Player 2';
+        }
+      });
+
+      peer.on('connection', (incomingConn) => {
+        if (conn) { incomingConn.close(); return; }
+        conn = incomingConn;
+        isHost = true;
+        setupConnection();
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('connBadge').textContent = 'Error: ' + err.type;
+      });
+    }
+
+    document.getElementById('createRoomBtn').addEventListener('click', () => {
+      isHost = true;
+      state.p1Name = document.getElementById('myNameInput').value.trim() || 'Player 1';
+      const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${peer.id}`;
+      document.getElementById('inviteLinkInput').value = inviteUrl;
+      document.getElementById('inviteBox').classList.remove('hidden');
+      document.getElementById('connBadge').textContent = 'Waiting for Friend...';
+    });
+
+    document.getElementById('copyLinkBtn').addEventListener('click', () => {
+      const input = document.getElementById('inviteLinkInput');
+      input.select();
+      navigator.clipboard.writeText(input.value);
+      document.getElementById('copyLinkBtn').textContent = 'Copied!';
+      setTimeout(() => (document.getElementById('copyLinkBtn').textContent = 'Copy Invite Link'), 2000);
+    });
+
+    document.getElementById('joinRoomBtn').addEventListener('click', () => {
+      const targetId = document.getElementById('joinIdInput').value.trim();
+      if (!targetId) return;
+      isHost = false;
+      conn = peer.connect(targetId);
+      setupConnection();
+    });
+
+    function setupConnection() {
+      conn.on('open', () => {
+        document.getElementById('lobbyPanel').classList.add('hidden');
+        document.getElementById('gameArea').classList.remove('hidden');
+        if (!isHost) {
+          const guestName = document.getElementById('myNameInput').value.trim() || 'Player 2';
+          sendMessage({ type: 'HELLO', name: guestName });
+        } else {
+          resetRoundState();
+          broadcastState();
+        }
+      });
+
+      conn.on('data', (msg) => handleMessage(msg));
+      conn.on('close', () => { alert('Opponent disconnected.'); location.reload(); });
+    }
+
+    function sendMessage(payload) {
+      if (conn && conn.open) conn.send(payload);
+    }
+
+    function broadcastState() {
+      const hostIsHider = state.hostRole === 'hider';
+      const canGuestSeePearl = !hostIsHider || state.phase === 'REVEAL' || state.phase === 'STARTING_REVEAL';
+      const guestState = {
+        ...state,
+        pearlSlot: canGuestSeePearl ? state.pearlSlot : null
+      };
+      sendMessage({ type: 'SYNC_STATE', state: guestState });
+      render();
+    }
+
+    function handleMessage(msg) {
+      if (msg.type === 'HELLO' && isHost) {
+        state.p2Name = msg.name;
+        resetRoundState();
+        broadcastState();
+      } else if (msg.type === 'SYNC_STATE' && !isHost) {
+        const prevPositions = state.positions.join(',');
+        const prevPhase = state.phase;
+        state = msg.state;
+        if (state.phase === 'STARTING_REVEAL' && prevPhase !== 'STARTING_REVEAL') sfx.hide();
+        if (state.positions.join(',') !== prevPositions) sfx.swap();
+        render();
+      } else if (msg.type === 'ACTION' && isHost) {
+        processAction(msg.action, msg.payload);
+      }
+    }
+
+    function dispatchAction(action, payload = {}) {
+      if (isHost) processAction(action, payload);
+      else sendMessage({ type: 'ACTION', action, payload });
+    }
+
+    function resetRoundState() {
+      if (startingRevealTimeout) {
+        clearTimeout(startingRevealTimeout);
+        startingRevealTimeout = null;
+      }
+      state.positions = Array.from({ length: state.clamCount }, (_, i) => i);
+      state.pearlSlot = null;
+      state.revealedSlots = [];
+      state.phase = 'HIDE';
+      state.lastResultText = '';
+      clearTimer();
+    }
+
+    function processAction(action, payload) {
+      if (action === 'HIDE_PEARL' && state.phase === 'HIDE') {
+        state.pearlSlot = payload.slot;
+        state.phase = 'STARTING_REVEAL';
+        sfx.hide();
+        broadcastState();
+
+        if (startingRevealTimeout) clearTimeout(startingRevealTimeout);
+        startingRevealTimeout = setTimeout(() => {
+          if (state.phase === 'STARTING_REVEAL') {
+            state.phase = 'READY_TO_MIX';
+            broadcastState();
+          }
+        }, 1500);
+      } else if (action === 'SWAP_PAIR' && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS') && state.pearlSlot !== null) {
+        performSwapByVisualCols(payload.colA, payload.colB);
+        state.phase = 'READY_TO_GUESS';
+        broadcastState();
+      } else if (action === 'AUTO_SHUFFLE' && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS') && state.pearlSlot !== null) {
+        runAutoShuffle();
+      } else if (action === 'START_GUESS' && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS') && state.pearlSlot !== null) {
+        state.phase = 'GUESS';
+        broadcastState();
+        startGuessTimer();
+      } else if (action === 'MAKE_GUESS' && state.phase === 'GUESS') {
+        resolveGuess(payload.slot);
+      } else if (action === 'NEXT_ROUND') {
+        if (state.p1Score >= 3 || state.p2Score >= 3) {
+          state.p1Score = 0; state.p2Score = 0;
+          state.p1Streak = 0; state.p2Streak = 0;
+          state.round = 1;
+        } else {
+          state.round += 1;
+        }
+        resetRoundState();
+        broadcastState();
+      } else if (action === 'RESET_MATCH') {
+        state.p1Score = 0; state.p2Score = 0;
+        state.p1Streak = 0; state.p2Streak = 0;
+        state.round = 1;
+        resetRoundState();
+        broadcastState();
+      } else if (action === 'SWAP_ROLES') {
+        state.hostRole = state.hostRole === 'hider' ? 'guesser' : 'hider';
+        resetRoundState();
+        broadcastState();
+      } else if (action === 'UPDATE_SETTINGS') {
+        Object.assign(state, payload);
+        resetRoundState();
+        broadcastState();
+      }
+    }
+
+    function performSwapByVisualCols(colA, colB) {
+      const slotA = state.positions.indexOf(colA);
+      const slotB = state.positions.indexOf(colB);
+      if (slotA === -1 || slotB === -1) return;
+      state.positions[slotA] = colB;
+      state.positions[slotB] = colA;
+      sfx.swap();
+    }
+
+    function runAutoShuffle() {
+      state.phase = 'SHUFFLING';
+      broadcastState();
+      const totalSwaps = 6 + state.clamCount * 2;
+      let count = 0;
+      const stepDelay = Math.max(170, Number(state.speed) + 40);
+
+      const interval = setInterval(() => {
+        const colA = Math.floor(Math.random() * state.clamCount);
+        let colB = Math.floor(Math.random() * (state.clamCount - 1));
+        if (colB >= colA) colB++;
+        performSwapByVisualCols(colA, colB);
+        broadcastState();
+        count++;
+        if (count >= totalSwaps) {
+          clearInterval(interval);
+          state.phase = 'GUESS';
+          broadcastState();
+          startGuessTimer();
+        }
+      }, stepDelay);
+    }
+
+    function startGuessTimer() {
+      clearTimer();
+      const limit = Number(state.timerLimit);
+      if (!limit) return;
+      let left = limit;
+      updateTimerUI(left);
+      guessTimerInterval = setInterval(() => {
+        left--;
+        updateTimerUI(left);
+        if (left <= 0) {
+          clearTimer();
+          resolveGuess(-1);
+        }
+      }, 1000);
+    }
+
+    function clearTimer() {
+      if (guessTimerInterval) clearInterval(guessTimerInterval);
+      guessTimerInterval = null;
+      const pill = document.getElementById('timerPill');
+      if (pill) pill.remove();
+    }
+
+    function updateTimerUI(seconds) {
+      const bar = document.getElementById('statusBar');
+      let pill = document.getElementById('timerPill');
+      if (!pill) {
+        pill = document.createElement('span');
+        pill.id = 'timerPill';
+        pill.className = 'timer-pill';
+        bar.appendChild(pill);
+      }
+      pill.textContent = `${seconds}s`;
+    }
+
+    function resolveGuess(guessedSlot) {
+      clearTimer();
+      state.phase = 'REVEAL';
+      state.revealedSlots = Array.from({ length: state.clamCount }, (_, i) => i);
+
+      const guesserIsP1 = state.hostRole === 'guesser';
+      const guesserName = guesserIsP1 ? state.p1Name : state.p2Name;
+      const hiderName = guesserIsP1 ? state.p2Name : state.p1Name;
+
+      if (guessedSlot === state.pearlSlot) {
+        sfx.win();
+        if (guesserIsP1) { state.p1Score++; state.p1Streak++; state.p2Streak = 0; }
+        else { state.p2Score++; state.p2Streak++; state.p1Streak = 0; }
+        state.lastResultText = `🎉 ${guesserName} found the ${state.treasure}!`;
+      } else {
+        sfx.lose();
+        if (guesserIsP1) { state.p2Score++; state.p2Streak++; state.p1Streak = 0; }
+        else { state.p1Score++; state.p1Streak++; state.p2Streak = 0; }
+        state.lastResultText = guessedSlot === -1
+          ? `⏰ Time's up! Point to ${hiderName}!`
+          : `🐚 Fooled ${guesserName}! Point to ${hiderName}!`;
+      }
+
+      if (state.p1Score >= 3) state.lastResultText += ` 🏆 ${state.p1Name} wins the Best-of-5!`;
+      if (state.p2Score >= 3) state.lastResultText += ` 🏆 ${state.p2Name} wins the Best-of-5!`;
+      broadcastState();
+    }
+
+    function render() {
+      myRole = isHost ? state.hostRole : (state.hostRole === 'hider' ? 'guesser' : 'hider');
+      document.body.className = state.theme === 'default' ? '' : `theme-${state.theme}`;
+
+      document.getElementById('clamCountSelect').value = state.clamCount;
+      document.getElementById('speedSelect').value = state.speed;
+      document.getElementById('treasureSelect').value = state.treasure;
+      document.getElementById('themeSelect').value = state.theme;
+      document.getElementById('timerSelect').value = state.timerLimit;
+
+      document.getElementById('p1Name').textContent = state.p1Name + (isHost ? ' (You)' : '');
+      document.getElementById('p2Name').textContent = state.p2Name + (!isHost ? ' (You)' : '');
+      document.getElementById('p1Score').textContent = state.p1Score;
+      document.getElementById('p2Score').textContent = state.p2Score;
+      document.getElementById('p1Streak').textContent = `Streak: ${state.p1Streak}`;
+      document.getElementById('p2Streak').textContent = `Streak: ${state.p2Streak}`;
+      document.getElementById('p1Role').textContent = state.hostRole.toUpperCase();
+      document.getElementById('p2Role').textContent = (state.hostRole === 'hider' ? 'GUESSER' : 'HIDER');
+      document.getElementById('roundLabel').textContent = `Round ${state.round}`;
+
+      document.getElementById('p1Card').classList.toggle('active-role', state.hostRole === 'hider');
+      document.getElementById('p2Card').classList.toggle('active-role', state.hostRole === 'guesser');
+
+      const statusBar = document.getElementById('statusBar');
+      const hiderLabel = state.hostRole === 'hider' ? state.p1Name : state.p2Name;
+      const guesserLabel = state.hostRole === 'guesser' ? state.p1Name : state.p2Name;
+
+      if (state.phase === 'HIDE') {
+        statusBar.textContent = myRole === 'hider'
+          ? `Click a clam to hide the ${state.treasure}!`
+          : `Waiting for ${hiderLabel} to hide the ${state.treasure}...`;
+      } else if (state.phase === 'STARTING_REVEAL') {
+        statusBar.textContent = `✨ Starting position revealed! Keep your eyes on the ${state.treasure}...`;
+      } else if (state.phase === 'READY_TO_MIX') {
+        statusBar.textContent = myRole === 'hider'
+          ? 'Shell closed! Click Auto Shuffle or swap clams manually.'
+          : `${hiderLabel} is preparing to shuffle...`;
+      } else if (state.phase === 'SHUFFLING') {
+        statusBar.textContent = '👀 Watch closely... Shuffling!';
+      } else if (state.phase === 'READY_TO_GUESS') {
+        statusBar.textContent = myRole === 'hider'
+          ? 'Keep swapping manually or click "Ready for Guess"!'
+          : `${hiderLabel} is mixing the clams...`;
+      } else if (state.phase === 'GUESS') {
+        statusBar.textContent = myRole === 'guesser'
+          ? `🤔 Your turn! Click the clam hiding the ${state.treasure}!`
+          : `Waiting for ${guesserLabel} to guess...`;
+      } else if (state.phase === 'REVEAL') {
+        statusBar.textContent = state.lastResultText;
+      }
+
+      const arena = document.getElementById('arena');
+      if (arena.children.length !== state.clamCount) {
+        arena.innerHTML = '';
+        for (let slot = 0; slot < state.clamCount; slot++) {
+          const el = document.createElement('div');
+          el.className = 'clam-slot';
+          el.innerHTML = `<div class="treasure">${state.treasure}</div><div class="shell-top"></div><div class="shell-bottom"></div>`;
+          el.addEventListener('click', () => onClamClick(slot));
+          arena.appendChild(el);
+        }
+      }
+
+      Array.from(arena.children).forEach((el, slot) => {
+        const visualCol = state.positions[slot];
+        const pct = ((visualCol + 1) / (state.clamCount + 1)) * 100;
+        el.style.left = `${pct}%`;
+        el.style.transitionDuration = `${state.speed}ms`;
+
+        el.querySelector('.treasure').textContent = slot === state.pearlSlot ? state.treasure : '';
+        const isRevealed = state.revealedSlots.includes(slot);
+        const isStartingReveal = state.phase === 'STARTING_REVEAL' && slot === state.pearlSlot;
+        const isHiderPeek = myRole === 'hider' && slot === state.pearlSlot && state.phase !== 'REVEAL' && state.phase !== 'STARTING_REVEAL';
+
+        el.classList.toggle('revealed', isRevealed);
+        el.classList.toggle('starting-reveal', isStartingReveal);
+        el.classList.toggle('peek', isHiderPeek);
+
+        const canClick = (myRole === 'hider' && state.phase === 'HIDE') || (myRole === 'guesser' && state.phase === 'GUESS');
+        el.classList.toggle('disabled', !canClick);
+      });
+
+      const hiderControls = document.getElementById('hiderControls');
+      const showHiderControls = myRole === 'hider' && (state.phase === 'HIDE' || state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS');
+      hiderControls.classList.toggle('hidden', !showHiderControls);
+
+      if (showHiderControls) {
+        const canMix = state.pearlSlot !== null && (state.phase === 'READY_TO_MIX' || state.phase === 'READY_TO_GUESS');
+        document.getElementById('autoShuffleBtn').disabled = !canMix;
+        document.getElementById('startGuessBtn').disabled = !canMix;
+
+        const swapContainer = document.getElementById('manualSwapButtons');
+        swapContainer.innerHTML = '';
+        for (let i = 0; i < state.clamCount - 1; i++) {
+          const btn = document.createElement('button');
+          btn.className = 'secondary';
+          btn.textContent = `${i + 1}⇄${i + 2}`;
+          btn.disabled = !canMix;
+          btn.onclick = () => dispatchAction('SWAP_PAIR', { colA: i, colB: i + 1 });
+          swapContainer.appendChild(btn);
+        }
+      }
+
+      document.getElementById('nextRoundControls').classList.toggle('hidden', state.phase !== 'REVEAL');
+    }
+
+    function onClamClick(slot) {
+      if (myRole === 'hider' && state.phase === 'HIDE') dispatchAction('HIDE_PEARL', { slot });
+      else if (myRole === 'guesser' && state.phase === 'GUESS') dispatchAction('MAKE_GUESS', { slot });
+    }
+
+    document.getElementById('autoShuffleBtn').addEventListener('click', () => dispatchAction('AUTO_SHUFFLE'));
+    document.getElementById('startGuessBtn').addEventListener('click', () => dispatchAction('START_GUESS'));
+    document.getElementById('nextRoundBtn').addEventListener('click', () => dispatchAction('NEXT_ROUND'));
+    document.getElementById('resetMatchBtn').addEventListener('click', () => dispatchAction('RESET_MATCH'));
+    document.getElementById('swapRolesBtn').addEventListener('click', () => dispatchAction('SWAP_ROLES'));
+
+    ['clamCountSelect', 'speedSelect', 'treasureSelect', 'themeSelect', 'timerSelect'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', () => {
+        dispatchAction('UPDATE_SETTINGS', {
+          clamCount: Number(document.getElementById('clamCountSelect').value),
+          speed: Number(document.getElementById('speedSelect').value),
+          treasure: document.getElementById('treasureSelect').value,
+          theme: document.getElementById('themeSelect').value,
+          timerLimit: Number(document.getElementById('timerSelect').value)
+        });
+      });
+    });
+
+    initPeer();
+  </script>
+</body>
+</html>
